@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="August 1945: the story of the atomic bombings of Hiroshima and Nagasaki, the survivors, and the memory that remains.">
+<title>August 1945 | Hiroshima and Nagasaki</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Albert+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#04070a;--ink:#f3ead9;--muted:#bcb5a4;--gold:#ffcf8a;--line:#ffffff2e;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#04070a;--ink:#f3ead9;--muted:#bcb5a4;--gold:#ffcf8a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#04070a;--ink:#f3ead9;--muted:#bcb5a4;--gold:#ffcf8a}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 18px/1.6 "Albert Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#scroller{height:1600vh}
+header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 16px) 5vw 0;z-index:5;pointer-events:none}
+.logo{font:1.25rem Marcellus,Georgia,serif;letter-spacing:.28em;text-transform:uppercase}
+#clock{font:600 .95rem "Albert Sans",sans-serif;color:var(--gold);letter-spacing:.06em;text-align:center;flex:1;transition:opacity .3s}
+.hint{color:var(--muted);font-size:.9rem}
+#bar{position:fixed;top:0;left:0;height:2px;background:var(--gold);width:0;z-index:6}
+.s{position:fixed;left:6vw;top:50%;transform:translateY(-50%);max-width:30rem;z-index:4;opacity:0;visibility:hidden;text-shadow:0 2px 24px #000}
+.s h1,.s h2{font:clamp(2.3rem,5.8vw,4.4rem)/1.04 Marcellus,Georgia,serif;margin:0 0 18px;font-weight:400}
+.s p{margin:0 0 18px;color:#e6dfce;max-width:46ch}
+.s small{display:block;color:var(--muted);font-size:.85rem;margin:0 0 14px}
+.stats{display:flex;flex-wrap:wrap;gap:12px 28px;border-top:1px solid var(--line);padding-top:14px}
+.stats b{display:block;font:400 clamp(1.4rem,3.2vw,2.1rem)/1.1 Marcellus,Georgia,serif;color:var(--gold)}
+.stats span{display:block;color:var(--muted);font-size:.85rem;max-width:11rem;line-height:1.35}
+.btn{background:var(--gold);color:#1a1205;border:0;border-radius:999px;padding:14px 28px;font:600 1rem "Albert Sans",sans-serif;cursor:pointer;box-shadow:0 0 40px #ffcf8a55;transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 0 60px #ffcf8a99}
+.btn:focus-visible,#rail button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#rail{position:fixed;right:2.2vw;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:6}
+#rail button{width:10px;height:10px;border-radius:50%;border:1px solid #ffffff88;background:transparent;padding:0;cursor:pointer}
+#rail button.on{background:var(--gold);border-color:var(--gold);box-shadow:0 0 12px var(--gold)}
+#toast{position:fixed;left:0;right:0;bottom:7vh;text-align:center;font:1.3rem Marcellus,Georgia,serif;color:var(--gold);opacity:0;transition:opacity .5s;z-index:7;pointer-events:none;text-shadow:0 0 20px #000}
+@media(max-width:760px){.s{left:5vw;right:5vw;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 6vh);transform:none}.s p{font-size:1rem}#rail,.hint{display:none}.s h1,.s h2{font-size:2.1rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="bar"></div>
+<header><span class="logo">August 1945</span><span id="clock" aria-live="polite"></span><span class="hint">Scroll to read. Click to float a lantern.</span></header>
+<nav id="rail" aria-label="Story chapters"></nav>
+<div id="toast" role="status"></div>
+<div id="scroller"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = s => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), rnd = Math.random;
+const reduce = matchMedia("(prefers-reduced-motion:reduce)").matches, small = innerWidth < 700;
+const ren = new THREE.WebGLRenderer({ canvas: $("#gl"), antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x0b1520, 160, 900);
+const cam = new THREE.PerspectiveCamera(58, 1, .5, 3000); scene.add(cam);
+scene.add(new THREE.HemisphereLight(0x8aa0c0, 0x1a1410, .5));
+const mkTex = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d"), w, h); return new THREE.CanvasTexture(c); };
+const soft = mkTex(64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "#fff"); g.addColorStop(.35, "#fff8"); g.addColorStop(1, "#fff0"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+const AD = THREE.AdditiveBlending;
+const pts = (pos, col, size, op) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const o = { size, map: soft, transparent: true, depthWrite: false, blending: AD, opacity: op || 1 }; if (col.length) { g.setAttribute("color", new THREE.BufferAttribute(col, 3)); o.vertexColors = true; } else o.color = col; return new THREE.Points(g, new THREE.PointsMaterial(o)); };
+
+// sky, stars, ground
+{ const c = document.createElement("canvas"); c.width = 2; c.height = 256; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 256);
+  [[0, "#07101c"], [.35, "#16273a"], [.5, "#8a5a46"], [.54, "#c9885a"], [1, "#0a0e12"]].forEach(a => g.addColorStop(a[0], a[1])); x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(2200, 16, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.BackSide, fog: false })));
+  const N = 2500, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = rnd() * 6.28, e = .15 + rnd() * 1.2; p.set([Math.cos(a) * Math.cos(e) * 2000, Math.sin(e) * 1500, Math.sin(a) * Math.cos(e) * 2000], i * 3); }
+  const st = pts(p, 0xffffff, 2, .8); st.material.sizeAttenuation = false; st.material.fog = false; scene.add(st);
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshBasicMaterial({ color: 0x080c10 })); gr.rotation.x = -Math.PI / 2; gr.position.y = -.3; scene.add(gr); }
+
+// cities
+function city(n, w, d, z) { const p = new Float32Array(n * 3), c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { p.set([(rnd() - .5) * w, rnd() < .22 ? rnd() * 5 : .2, z + (rnd() - .5) * d], i * 3); const k = .55 + rnd() * .45; c.set([1 * k, .78 * k, .45 * k], i * 3); }
+  return pts(p, c, 1.5); }
+const HZ = 0, NZ = -700, HC = city(small ? 6000 : 10000, 190, 150, HZ), NC = city(small ? 4500 : 7500, 90, 250, NZ); scene.add(HC, NC);
+{ const R0 = [-60, -35, -10, 15, 40, 65]; const n = 400 * R0.length, p = new Float32Array(n * 3); let k = 0;
+  R0.forEach((x0, j) => { for (let i = 0; i < 400; i++) { const z = (i / 400 - .5) * 150; p.set([x0 + Math.sin(z * .05 + j) * 8, -.1, HZ + z], k * 3); k++; } });
+  scene.add(pts(p, 0x2b6f93, 1.8, .9)); }
+for (let i = 0; i < 12; i++) { const side = i % 2 ? 1 : -1, h = 40 + rnd() * 50, m = new THREE.Mesh(new THREE.ConeGeometry(40 + rnd() * 30, h, 7), new THREE.MeshLambertMaterial({ color: 0x0f1a16 })); m.position.set(side * (75 + rnd() * 50), h / 2 - 2, NZ - 140 + (i / 12) * 280); scene.add(m); }
+// Genbaku Dome (wireframe silhouette)
+{ const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xffcf8a, wireframe: true, transparent: true, opacity: .75 });
+  const a = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.5, 13, 12, 4, true), mat), b = new THREE.Mesh(new THREE.SphereGeometry(4.6, 12, 8, 0, 6.283, 0, 1.5708), mat); a.position.y = 6.5; b.position.y = 13; g.add(a, b); g.position.set(14, 0, 8); scene.add(g); }
+
+// blasts (abstract)
+function blast(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  const sph = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), new THREE.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, blending: AD, depthWrite: false })); sph.position.y = 30;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.96, 1, 80), new THREE.MeshBasicMaterial({ color: 0xffcf8a, transparent: true, blending: AD, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .5;
+  const n = 2200, p = new Float32Array(n * 3), c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { let X, Y, Z, k; if (i < n * .4) { const a = rnd() * 6.28, r = rnd() * 4; X = Math.cos(a) * r; Z = Math.sin(a) * r; Y = rnd() * 40; k = Y / 40; } else { const a = rnd() * 6.28, b = Math.acos(2 * rnd() - 1), r = 8 + rnd() * 14; X = Math.sin(b) * Math.cos(a) * r * 1.3; Z = Math.sin(b) * Math.sin(a) * r * 1.3; Y = 52 + Math.cos(b) * r * .8; k = .7 + rnd() * .3; }
+    p.set([X, Y, Z], i * 3); c.set([1 - .4 * k, .62 - .2 * k, .32 + .1 * k], i * 3); }
+  const col = pts(p, c, 3.2, 0); const light = new THREE.PointLight(0xffe0b0, 0, 400); light.position.y = 40;
+  g.add(sph, ring, col, light); scene.add(g); return { sph, ring, col, light };
+}
+const BH = blast(0, HZ), BN = blast(0, NZ), IH = 3, IN = 7;
+const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sm = f => f * f * (3 - 2 * f);
+function blastStep(b, city, idx, f) {
+  const fl = cl(1 - Math.abs(f - idx) * 2.4, 0, 1), aft = cl((f - idx + .1) / .5, 0, 1), post = Math.max(0, f - idx + .1);
+  b.sph.visible = fl > .01; b.sph.scale.setScalar(4 + fl * 60); b.sph.material.opacity = fl; b.light.intensity = fl * 5;
+  b.ring.visible = post > 0 && post < 3; b.ring.scale.setScalar(3 + Math.min(post, 2.2) * 80); b.ring.material.opacity = Math.max(0, .7 - post * .35);
+  b.col.material.opacity = sm(cl((f - idx + .05) / .45, 0, 1)) * .8 * (1 - sm(cl((f - idx - 1.3) / 1.1, 0, 1))); b.col.scale.setScalar(.35 + sm(aft) * .65);
+  city.material.opacity = 1 - .84 * sm(aft);
+}
+
+// river lanterns
+const LN = 260, lp = new Float32Array(LN * 3), lz = new Float32Array(LN); for (let i = 0; i < LN; i++) lz[i] = (rnd() - .5) * 150;
+const lant = pts(lp, 0xffb25a, 2.6, .95); scene.add(lant);
+function lanterns(t, dt) { for (let i = 0; i < LN; i++) { lz[i] += dt * 1.4; if (lz[i] > 75) lz[i] = -75; lp.set([-10 + Math.sin(lz[i] * .05 + 2) * 8 + Math.sin(i * 7.3) * 2.5, .5 + Math.sin(t * 1.5 + i) * .12, HZ + lz[i]], i * 3); } lant.geometry.attributes.position.needsUpdate = true; }
+
+// story
+const st = (...a) => a.map(x => ({ v: x[0], u: x[1] }));
+const T = [
+  { t: "August 1945", h: "Hiroshima and Nagasaki.", p: "In August 1945, two Japanese cities were destroyed within three days by the first atomic bombs ever used in war. This is their story, and the story of the people who lived through it.", small: "This page tells a true story of mass death. It uses no graphic images.", cam: [V(0, 260, 420), V(0, 0, 0)] },
+  { t: "Summer 1945", h: "The war’s last summer.", p: "The war in the Pacific was in its fourth year. American bombing had burned dozens of Japanese cities. On July 16 the United States tested the first atomic device in New Mexico, and on July 26 the Allies demanded Japan’s surrender. Japan’s government did not accept. Hiroshima, a port and army headquarters city, had been largely spared from conventional raids.", stats: st(["~350,000", "people lived in Hiroshima, soldiers included"]), cam: [V(0, 140, 230), V(0, 0, 0)] },
+  { t: "6 August 1945 · 8:00 a.m.", h: "A Monday morning.", p: "At 2:45 a.m. a B-29 named Enola Gay had left the island of Tinian. In Hiroshima the air-raid warning ended, and people went to work and school. Many students had been mobilized to clear buildings and make firebreaks, in case of fire raids. Children were outdoors in the summer sun.", cam: [V(10, 38, 150), V(0, 6, 0)] },
+  { t: "6 August 1945 · 8:15 a.m.", h: "8:15.", p: "A uranium bomb, code-named ‘Little Boy’, exploded about 600 metres above the city. Within a second a fireball hotter than the surface of the sun and a blast wave swept outward. Everything within about two kilometres was flattened or burned. An estimated 70,000 people died at once.", stats: st(["8:15", "a.m., Aug 6"], ["~600 m", "height of the explosion"], ["~140,000", "dead by end of 1945, estimates 90,000–166,000"]), cam: [V(0, 70, 175), V(0, 22, 0)] },
+  { t: "6 August 1945 · afterwards", h: "Fire, and black rain.", p: "Fires spread across the city, and a ‘black rain’ of soot and radioactive material fell. Most of the city’s doctors and nurses were killed or hurt, and hospitals were wrecked. Survivors carried one another to the rivers. The dead were Japanese civilians and soldiers, tens of thousands of Korean forced and migrant workers, and a small number of Allied prisoners of war.", cam: [V(40, 22, 85), V(0, 8, 0)] },
+  { t: "7 to 8 August 1945", h: "Two days.", p: "Word of the new weapon reached the world on August 6, when the American president announced it. On August 8 the Soviet Union declared war on Japan, and its armies attacked Japanese forces in Manchuria the next day. Japan’s leaders were still divided over surrender.", cam: [V(0, 320, -260), V(0, 0, -380)] },
+  { t: "9 August 1945 · morning", h: "Nagasaki.", p: "The B-29 Bockscar had been aimed at the city of Kokura, but cloud and smoke hid it, so the crew turned to the secondary target. Nagasaki was a harbour city of shipyards and factories, and for centuries the home of Japan’s largest Christian community.", stats: st(["~240,000", "people lived in Nagasaki"]), cam: [V(0, 60, -540), V(0, 5, -700)] },
+  { t: "9 August 1945 · 11:02 a.m.", h: "11:02.", p: "A plutonium bomb, ‘Fat Man’, exploded about 500 metres above the Urakami Valley, near the largest Catholic cathedral in East Asia. The surrounding hills shielded parts of the city, but the valley was devastated. About 40,000 people died at once.", stats: st(["11:02", "a.m., Aug 9"], ["~500 m", "height of the explosion"], ["~70,000", "dead by end of 1945, estimates 60,000–80,000"]), cam: [V(0, 70, -560), V(0, 22, -700)] },
+  { t: "15 August 1945", h: "Surrender.", p: "On August 15, Emperor Hirohito announced Japan’s surrender by radio, and the formal surrender was signed on September 2. Historians still debate how much the bombs, compared with the Soviet entry into the war, brought the end.", cam: [V(0, 240, -100), V(0, 0, -350)] },
+  { t: "After 1945", h: "The hibakusha.", p: "Survivors are called hibakusha. Many suffered burns, radiation sickness and cancers, and for years faced prejudice in marriage and work. Sadako Sasaki was two years old in Hiroshima. At twelve she developed leukemia and began folding paper cranes, hoping to recover. She died that October, in 1955. Her classmates helped raise the Children’s Peace Statue.", stats: st(["91,105", "certified survivors alive, March 2026"], ["86.7", "their average age"], ["372,264", "at the peak, in 1981"]), cam: [V(-55, 26, 70), V(0, 6, 0)] },
+  { t: "The debate", h: "Was it necessary?", p: "Some argue the bombs shortened the war and spared lives that an invasion of Japan would have cost. Others argue Japan was already near collapse, that Soviet entry or other steps could have ended the war, and that attacking cities full of civilians cannot be justified. Serious historians hold both views, and the question is still argued today.", cam: [V(0, 260, -120), V(0, 0, -360)] },
+  { t: "Every 6 August", h: "Remembering.", p: "Each year, lanterns are floated down the rivers of Hiroshima. The Genbaku Dome has been left as a ruin, and became a World Heritage Site in 1996. A peace flame burns in the park until the last nuclear weapon is gone. In 2024 the Nobel Peace Prize went to Nihon Hidankyo, the survivors’ organization.", stats: st(["353,639", "names in Hiroshima’s register of victims, 2026"]), cam: [V(-22, 7, 46), V(8, 5, 6)] },
+  { t: "Today", h: "Eighty-one years on.", p: "Survivors are now very old, and families are working to keep their testimony alive. Meanwhile the world still holds thousands of nuclear weapons, in nine countries.", stats: st(["12,187", "nuclear warheads worldwide, Jan 2026"], ["9", "nuclear-armed countries"]), small: "Sources: Hiroshima Peace Memorial Museum, Nagasaki Atomic Bomb Museum, Japan’s health ministry, ICAN, SIPRI. Casualty numbers are estimates.", cam: [V(30, 60, 120), V(0, 0, 0)] },
+  { t: "Remember", h: "Never again.", p: "Float a lantern for the people who were lost, and for everyone who has worked since to make sure it is never repeated.", btn: 1, cam: [V(0, 22, 95), V(0, 10, 0)] }
+];
+const N = T.length, S = T.map(t => ({ c: t.cam[0], l: t.cam[1] }));
+function rs() { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); } addEventListener("resize", rs); rs();
+const secs = T.map((t, i) => { const s = document.createElement("section"); s.className = "s"; s.setAttribute("aria-label", t.t); const tag = i ? "h2" : "h1";
+  s.innerHTML = "<" + tag + ">" + t.h + "</" + tag + "><p>" + t.p + "</p>" + (t.small ? "<small>" + t.small + "</small>" : "") + (t.stats ? '<div class="stats">' + t.stats.map(x => "<div><b>" + x.v + "</b><span>" + x.u + "</span></div>").join("") + "</div>" : "") + (t.btn ? '<button class="btn" id="wish">Float a lantern</button>' : ""); document.body.appendChild(s); return s; });
+const rail = $("#rail"), dots = T.map((t, i) => { const b = document.createElement("button"); b.title = t.t; b.setAttribute("aria-label", "Go to " + t.t); b.onclick = () => scrollTo({ top: i / (N - 1) * (document.documentElement.scrollHeight - innerHeight), behavior: reduce ? "auto" : "smooth" }); rail.appendChild(b); return b; });
+
+// user lanterns
+const mine = [], msgs = ["A lantern for those who were lost.", "For the survivors, and their stories.", "May it never happen again.", "For peace."];
+let toastT = 0; const toast = s => { $("#toast").textContent = s; $("#toast").style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => $("#toast").style.opacity = 0, 2600); };
+function release() { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xffb25a, blending: AD, transparent: true, depthWrite: false })); s.scale.set(1.4, 1.4, 1); s.position.set((rnd() - .5) * 9, -5, -14); cam.add(s); mine.push({ s, t: 9 }); }
+addEventListener("pointerdown", e => { if (e.target.closest("#rail")) return; release(); toast(msgs[(rnd() * msgs.length) | 0]); });
+
+let target = 0, prog = 0, mx = 0, my = 0, last = performance.now(), T0 = 0; const cp = V(0, 0, 0), lk = V(0, 0, 0);
+addEventListener("scroll", () => { const m = document.documentElement.scrollHeight - innerHeight; target = m > 0 ? scrollY / m : 0; }, { passive: true });
+addEventListener("pointermove", e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; });
+let lastClock = -1;
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t; T0 += dt; prog += (target - prog) * (1 - Math.exp(-dt * 4));
+  const f = prog * (N - 1), a = Math.min(N - 2, Math.floor(f)), k = sm(f - a);
+  cp.lerpVectors(S[a].c, S[a + 1].c, k); lk.lerpVectors(S[a].l, S[a + 1].l, k);
+  cam.position.set(cp.x + mx * 1.6, cp.y - my * 1.1, cp.z); cam.lookAt(lk);
+  blastStep(BH, HC, IH, f); blastStep(BN, NC, IN, f); lanterns(T0, reduce ? 0 : dt);
+  for (let i = mine.length - 1; i >= 0; i--) { const m = mine[i]; m.t -= dt; m.s.position.y += dt * .9; m.s.position.x += Math.sin(m.t) * dt * .3; m.s.material.opacity = Math.min(1, m.t / 3); if (m.t <= 0) { cam.remove(m.s); mine.splice(i, 1); } }
+  const r = Math.round(f); if (r !== lastClock) { lastClock = r; $("#clock").textContent = T[r].t; }
+  secs.forEach((s, i) => { const o = cl(1 - (Math.abs(f - i) - .12) * 2.4, 0, 1); s.style.opacity = o; s.style.visibility = o < .01 ? "hidden" : "visible"; s.style.pointerEvents = o > .6 ? "auto" : "none"; dots[i].classList.toggle("on", r === i); });
+  $("#bar").style.width = prog * 100 + "%"; ren.render(scene, cam); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
